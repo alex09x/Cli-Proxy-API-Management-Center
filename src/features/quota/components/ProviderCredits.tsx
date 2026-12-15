@@ -65,6 +65,11 @@ export function ProviderCreditCard({
     key: credit.key,
   });
   const reset = estimate?.nextResetAt;
+  const formattedReset =
+    reset &&
+    (credit.resetTime
+      ? new Date(reset).toLocaleString(i18n.language, { timeZoneName: 'short' })
+      : new Date(reset).toLocaleDateString(i18n.language));
   const badge = t(estimate ? 'apiCredits.estimated' : 'apiCredits.manual');
   return (
     <QuotaCardFrame
@@ -101,7 +106,7 @@ export function ProviderCreditCard({
               <time
                 className={classes.quotaReset}
                 dateTime={reset}
-                title={new Date(reset).toLocaleString(i18n.language, { timeZoneName: 'short' })}
+                title={formattedReset || undefined}
               >
                 {new Date(reset).toLocaleDateString(i18n.language, {
                   month: 'short',
@@ -154,7 +159,7 @@ export function ProviderCreditCard({
             </div>
             {reset && (
               <div className={classes.quotaMessage}>
-                {t('apiCredits.nextReset', { date: new Date(reset).toLocaleString(i18n.language) })}
+                {t('apiCredits.nextReset', { date: formattedReset })}
               </div>
             )}
             {!estimate && credit.asOf && (

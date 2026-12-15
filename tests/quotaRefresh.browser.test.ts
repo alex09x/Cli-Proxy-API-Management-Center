@@ -140,6 +140,11 @@ test.skipIf(!origin || !playwright)(
       await page.waitForFunction(
         () => document.activeElement?.getAttribute('data-credit-date') === 'ant2'
       );
+      const clock = page.locator('fieldset input[type=time]').first();
+      expect(await clock.isDisabled()).toBe(true);
+      await date.fill('2027-01-09');
+      await clock.fill('16:04');
+      expect(await clock.inputValue()).toBe('16:04');
     } finally {
       await browser.close();
     }

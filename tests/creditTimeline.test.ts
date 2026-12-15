@@ -49,6 +49,34 @@ test('monthly bars clip to the visible span and preserve the original day after 
   });
   expect(projectCreditWindows(lane, at(3, 2), at(3, 12), at(3, 3))[0].remaining).toBeNull();
 });
+test('a grant on November 25 repeats by calendar month without a fictional reset time', async () => {
+  await i18n.changeLanguage('en');
+  const item = row('2026-11-25');
+  item.estimate!.nextResetAt = new Date(2026, 11, 25).toISOString();
+  const now = new Date(2026, 11, 15).getTime();
+  const lane = buildCreditLane(item, 'key', 'en')!;
+  const bars = projectCreditWindows(
+    lane,
+    new Date(2026, 11, 13).getTime(),
+    new Date(2026, 11, 27).getTime(),
+    now
+  );
+  expect(bars.map((b) => b.endMs)).toEqual([
+    new Date(2026, 11, 25).getTime(),
+    new Date(2027, 0, 25).getTime(),
+  ]);
+  const markup = renderToStaticMarkup(
+    createElement(QuotaTimeline, {
+      entries: [item],
+      quotaFor: () => undefined,
+      displayNameFor: (v: string) => v,
+      resolvedTheme: 'dark',
+      now,
+    })
+  );
+  expect(markup).toContain('12/25');
+  expect(markup).not.toContain('12/25 00:00');
+});
 test('a balance without renewal has one continuous bar and no invented date', () => {
   const lane = buildCreditLane(row(), 'key', 'en')!;
   expect(projectCreditWindows(lane, at(2, 21), at(3, 7), at(2, 24))).toMatchObject([

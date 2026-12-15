@@ -55,6 +55,19 @@ export function useProviderCredits() {
     };
   }, [refresh]);
   const state = connected && snapshot?.generation === generation ? snapshot : null;
+  // Re-read the proxy clock at the next renewal. Never manufacture a new
+  // balance in the browser, even when a sleeping tab wakes after the reset.
+  useEffect(() => {
+    if (!state || state.status !== 'ready' || loading) return;
+    const next = Math.min(
+      ...state.items.map((item) => (item.nextResetAt ? Date.parse(item.nextResetAt) : Infinity))
+    );
+    if (!Number.isFinite(next)) return;
+    const remaining = next - Date.now();
+    const delay = remaining <= 0 ? 60000 : Math.min(2147483647, remaining + 500);
+    const timer = window.setTimeout(() => void refresh(true), delay);
+    return () => window.clearTimeout(timer);
+  }, [state, loading, refresh]);
   return {
     config: connected && configGeneration === generation ? config : null,
     estimates: state?.items,

@@ -443,9 +443,11 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
             const endText =
               'credit' in lane && !lane.credit.day
                 ? t('apiCredits.noReset')
-                : mode === 'session'
-                  ? formatTime(window.endMs)
-                  : `${formatDay(window.endMs)} ${formatTime(window.endMs)}`;
+                : 'credit' in lane && !lane.credit.timed
+                  ? formatDay(window.endMs)
+                  : mode === 'session'
+                    ? formatTime(window.endMs)
+                    : `${formatDay(window.endMs)} ${formatTime(window.endMs)}`;
 
             return (
               <div
@@ -455,11 +457,13 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
                 title={
                   'credit' in lane && !lane.credit.day
                     ? `${lane.displayName} · ${lane.credit.amount} · ${endText}`
-                    : `${lane.displayName}\n${formatDay(window.startMs)} ${formatTime(
-                        window.startMs
-                      )} → ${formatDay(window.endMs)} ${formatTime(window.endMs)}${
-                        window.remaining !== null ? `\n${window.remaining}% remaining` : ''
-                      }`
+                    : 'credit' in lane && !lane.credit.timed
+                      ? `${lane.displayName}\n${formatDay(window.startMs)} → ${formatDay(window.endMs)}`
+                      : `${lane.displayName}\n${formatDay(window.startMs)} ${formatTime(
+                          window.startMs
+                        )} → ${formatDay(window.endMs)} ${formatTime(window.endMs)}${
+                          window.remaining !== null ? `\n${window.remaining}% remaining` : ''
+                        }`
                 }
               >
                 {/* Only the API-reported current window has meaningful usage;

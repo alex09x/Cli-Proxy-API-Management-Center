@@ -3,7 +3,7 @@ import { creditPercent } from './providerCredits';
 import { usedFillWithinBar, type TimelineLane, type TimelineWindow } from './quotaTimelineModel';
 
 export type CreditLane = TimelineLane & {
-  credit: { day: number | null; amount: string };
+  credit: { day: number | null; amount: string; timed: boolean };
 };
 
 export function buildCreditLane(row: KeyRow, fallback: string, locale: string): CreditLane | null {
@@ -26,7 +26,7 @@ export function buildCreditLane(row: KeyRow, fallback: string, locale: string): 
     periodHours: null,
     resetCredits: [],
     limits: remaining === null ? [] : [{ label: amount, remaining }],
-    credit: { day, amount },
+    credit: { day, amount, timed: Boolean(c.resetTime) },
   };
 }
 
