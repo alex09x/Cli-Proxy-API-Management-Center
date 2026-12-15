@@ -14,6 +14,7 @@ export interface ConfiguredCredit extends CreditTarget {
   budgetUsd: number;
   balanceUsd: number;
   resetDate?: string;
+  resetTime?: string;
   asOf?: string;
 }
 
@@ -86,6 +87,7 @@ export function configuredCredits(config: Config | null): ConfiguredCredit[] {
             budgetUsd: budget['budget-usd'],
             balanceUsd: budget['balance-usd'],
             resetDate: typeof budget['reset-date'] === 'string' ? budget['reset-date'] : undefined,
+            resetTime: typeof budget['reset-time'] === 'string' ? budget['reset-time'] : undefined,
             asOf: typeof budget['as-of'] === 'string' ? budget['as-of'] : undefined,
           },
         ];

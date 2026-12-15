@@ -65,10 +65,36 @@ export function CreditBudgetEditor({
                 type="date"
                 data-credit-date={draft.id}
                 value={draft.resetDate}
-                onChange={(e) => patch({ resetDate: e.target.value })}
+                onChange={(e) =>
+                  patch({
+                    resetDate: e.target.value,
+                    ...(!e.target.value ? { resetTime: '', resetZone: '' } : {}),
+                  })
+                }
+              />
+            </label>
+            <label>
+              {t('apiCredits.resetTime')}
+              <input
+                className={styles.input}
+                type="time"
+                step="60"
+                disabled={!draft.resetDate}
+                value={draft.resetTime ?? ''}
+                onChange={(e) =>
+                  patch({
+                    resetTime: e.target.value,
+                    resetZone: e.target.value
+                      ? draft.resetZone || Intl.DateTimeFormat().resolvedOptions().timeZone
+                      : '',
+                  })
+                }
               />
             </label>
           </div>
+          {draft.resetTime && draft.resetZone && (
+            <p className={creditStyles.hint}>{draft.resetZone}</p>
+          )}
           <p className={creditStyles.hint}>{t('apiCredits.renewalHint')}</p>
           <details>
             <summary>{t('apiCredits.advancedPrices')}</summary>

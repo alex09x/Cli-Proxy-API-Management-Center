@@ -1,7 +1,7 @@
 import { test, expect } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import '@/i18n';
+import i18n from '@/i18n';
 import { QuotaTimeline } from '@/features/quota/components/QuotaTimeline';
 import type { KeyRow } from '@/features/quota/unifiedQuota';
 import { buildCreditLane, projectCreditWindows } from '@/features/quota/creditTimeline';
@@ -57,7 +57,8 @@ test('a balance without renewal has one continuous bar and no invented date', ()
   const pending: KeyRow = { type: 'codex', credit: { provider: 'codex', connection: 1, key: 2 } };
   expect(buildCreditLane(pending, 'key', 'en')).toBeNull();
 });
-test('the shared timeline renders API balances before OAuth checks and leaves five-hour mode alone', () => {
+test('the shared timeline renders API balances before OAuth checks and leaves five-hour mode alone', async () => {
+  await i18n.changeLanguage('en');
   const render = (mode: 'weekly' | 'session') =>
     renderToStaticMarkup(
       createElement(QuotaTimeline, {

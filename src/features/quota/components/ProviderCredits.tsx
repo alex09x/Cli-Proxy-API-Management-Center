@@ -101,16 +101,25 @@ export function ProviderCreditCard({
               <time
                 className={classes.quotaReset}
                 dateTime={reset}
-                title={new Date(reset).toLocaleString(i18n.language)}
+                title={new Date(reset).toLocaleString(i18n.language, { timeZoneName: 'short' })}
               >
                 {new Date(reset).toLocaleDateString(i18n.language, {
                   month: 'short',
                   day: 'numeric',
+                  ...(credit.resetTime
+                    ? {
+                        hour: '2-digit' as const,
+                        minute: '2-digit' as const,
+                        hourCycle: 'h23' as const,
+                      }
+                    : {}),
                 })}
               </time>
             ) : (
               <span className={classes.quotaReset}>
-                {credit.resetDate || t('apiCredits.noReset')}
+                {credit.resetDate
+                  ? [credit.resetDate, credit.resetTime].filter(Boolean).join(' ')
+                  : t('apiCredits.noReset')}
               </span>
             )}
           </Link>

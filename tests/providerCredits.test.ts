@@ -107,6 +107,21 @@ describe('per-key budget draft', () => {
     expect(buildCreditBudget({ ...draft, resetDate: '' }, dated)).not.toHaveProperty('reset-date');
     expect(buildCreditBudget({ ...draft, enabled: false }, baseline)).toBeUndefined();
   });
+  test('timed renewals preserve the accounting snapshot and clear with the date', () => {
+    const draft = {
+      ...readCreditBudgetDraft(baseline),
+      resetDate: '2027-01-09',
+      resetTime: '16:04',
+      resetZone: 'America/Los_Angeles',
+    };
+    const saved = buildCreditBudget(draft, baseline)!;
+    expect(saved['reset-time']).toBe('16:04');
+    expect(saved['reset-zone']).toBe('America/Los_Angeles');
+    expect(saved['as-of']).toBe(baseline['as-of']);
+    expect(readCreditBudgetDraft(saved).resetTime).toBe('16:04');
+    expect(validateCreditBudget({ ...draft, resetTime: '24:00' })).toBe('apiCredits.invalidDate');
+    expect(buildCreditBudget({ ...draft, resetDate: '' }, saved)).toEqual(baseline);
+  });
   test('rejects invalid amounts, dates and prices while allowing optional cache rates', () => {
     const draft = readCreditBudgetDraft(baseline);
     for (const value of ['', '-1', 'NaN', 'Infinity']) {

@@ -6,6 +6,8 @@ export interface CreditBudgetDraft {
   budget: string;
   balance: string;
   resetDate: string;
+  resetTime?: string;
+  resetZone?: string;
   prices: string;
   balanceEdited?: boolean;
 }
@@ -17,6 +19,8 @@ export function readCreditBudgetDraft(raw?: Record<string, unknown>): CreditBudg
     budget: raw ? String(raw['budget-usd'] ?? '') : '',
     balance: raw ? String(raw['balance-usd'] ?? '') : '',
     resetDate: typeof raw?.['reset-date'] === 'string' ? raw['reset-date'] : '',
+    resetTime: typeof raw?.['reset-time'] === 'string' ? raw['reset-time'] : '',
+    resetZone: typeof raw?.['reset-zone'] === 'string' ? raw['reset-zone'] : '',
     prices: raw?.prices ? JSON.stringify(raw.prices, null, 2) : '',
   };
 }
@@ -35,6 +39,8 @@ export function validateCreditBudget(draft?: CreditBudgetDraft): string | null {
   ) {
     return 'apiCredits.invalidDate';
   }
+  if (draft.resetDate && draft.resetTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.resetTime))
+    return 'apiCredits.invalidDate';
   if (draft.prices.trim()) {
     try {
       const prices: unknown = JSON.parse(draft.prices);
@@ -76,6 +82,13 @@ export function buildCreditBudget(
   }
   if (draft.resetDate) next['reset-date'] = draft.resetDate;
   else delete next['reset-date'];
+  if (draft.resetDate && draft.resetTime) {
+    next['reset-time'] = draft.resetTime;
+    if (draft.resetZone) next['reset-zone'] = draft.resetZone;
+  } else {
+    delete next['reset-time'];
+    delete next['reset-zone'];
+  }
   // Preserve opaque price metadata when the advanced control was untouched.
   const originalPrices = existing?.prices ? JSON.stringify(existing.prices, null, 2) : '';
   if (draft.prices !== originalPrices) {
