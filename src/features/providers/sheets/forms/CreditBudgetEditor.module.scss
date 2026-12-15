@@ -38,5 +38,9 @@
     display: grid;
     gap: 5px;
     min-width: 0;
+    align-content: end;
+    small {
+      color: var(--text-tertiary);
+    }
   }
 }

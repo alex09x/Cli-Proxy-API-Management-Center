@@ -15,12 +15,14 @@ import {
   buildProviderKeyConfig,
 } from '@/features/providers/useProviderWorkbench';
 import { BaseProviderForm } from '@/features/providers/sheets/forms/BaseProviderForm';
+import { CreditBudgetEditor } from '@/features/providers/sheets/forms/CreditBudgetEditor';
 import { normalizeConfigResponse, normalizeProviderGroups } from '@/services/api/transformers';
 import { apiClient } from '@/services/api/client';
 import { providersApi } from '@/services/api/providers';
 import { normalizeProviderBudgets, providerBudgetsApi } from '@/services/api/providerBudgets';
 import {
   configuredCredits,
+  pendingCreditKeys,
   creditPercent,
   matchCreditEstimate,
 } from '@/features/quota/providerCredits';
@@ -272,6 +274,34 @@ test('estimates project safe fields and match configured budget IDs rather than 
   expect(matchCreditEstimate({ ...credit, id: 'other' }, estimates)).toBeUndefined();
   expect(matchCreditEstimate({ ...credit, provider: 'codex' }, estimates)).toBeUndefined();
   expect(matchCreditEstimate(credit, [...estimates, ...estimates])).toBeUndefined();
+});
+
+test('new provider keys are visible before a budget is set and carry no key material', () => {
+  const draft = { name: 'Spare', keys: [{ 'api-key': 'private-fixture' }] };
+  const data = normalizeConfigResponse({ 'api-keys': { claude: [group, draft] } });
+  const pending = pendingCreditKeys(data);
+  expect(pending).toHaveLength(1);
+  expect(pending[0]).toMatchObject({ name: 'Spare', connection: 2, key: 1, provider: 'claude' });
+  expect(JSON.stringify(pending)).not.toContain('private-fixture');
+  expect(configuredCredits(data)[0].name).toBe('Fixture');
+});
+
+test('show the live estimate without changing the manual baseline or overwriting a local edit', () => {
+  const render = (edited: boolean) =>
+    renderToStaticMarkup(
+      createElement(
+        I18nextProvider,
+        { i18n },
+        createElement(CreditBudgetEditor, {
+          value: { ...readCreditBudgetDraft(baseline), balanceEdited: edited },
+          disabled: false,
+          estimatedBalance: 139.88,
+          onChange: () => {},
+        })
+      )
+    );
+  expect(render(false)).toContain('value="139.88"');
+  expect(render(true)).toContain('value="155.25"');
 });
 
 test('credit cards render zero, no reset, estimates and unpriced warnings without secrets', () => {

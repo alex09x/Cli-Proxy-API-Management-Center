@@ -1,4 +1,5 @@
 import { CreditBudgetEditor } from './CreditBudgetEditor';
+import { useCreditEstimates } from '../../useCreditEstimates';
 import { readCreditBudgetDraft, validateCreditBudget } from '../../creditBudget';
 import {
   useEffect,
@@ -1203,6 +1204,7 @@ function untouched(row: NativeRow) {
 
 function MemberRow({
   row,
+  estimatedBalance,
   index,
   brand,
   mutating,
@@ -1213,6 +1215,7 @@ function MemberRow({
   remove,
 }: {
   row: NativeRow;
+  estimatedBalance?: number;
   index: number;
   brand: NativeProviderFamily;
   mutating: boolean;
@@ -1301,6 +1304,7 @@ function MemberRow({
       {(brand === 'claude' || brand === 'codex') && (
         <CreditBudgetEditor
           value={row.input.creditBudget}
+          estimatedBalance={estimatedBalance}
           disabled={mutating}
           onChange={(creditBudget) => update((prev) => ({ ...prev, creditBudget }))}
         />
@@ -1351,6 +1355,10 @@ function NativeConnectionForm({
       : [createRow(brand, null, 0)]
   );
   const [rows, setRows] = useState(initialRows);
+  const estimates = useCreditEstimates(
+    (brand === 'claude' || brand === 'codex') &&
+      initialRows.some((row) => !!row.initial.creditBudget?.id)
+  );
   const nextId = useRef(rows.length);
   const [error, setError] = useState('');
   // Group switch intent; undefined until touched. Per-key intents live on the rows.
@@ -1372,6 +1380,11 @@ function NativeConnectionForm({
           <MemberRow
             key={row.id}
             row={row}
+            estimatedBalance={
+              estimates.find(
+                (item) => item.provider === brand && item.id === row.initial.creditBudget?.id
+              )?.balanceUsd
+            }
             index={index}
             brand={brand}
             shared={form}

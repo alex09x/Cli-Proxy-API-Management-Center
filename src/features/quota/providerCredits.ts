@@ -2,15 +2,59 @@ import type { Config } from '@/types';
 import type { ProviderBudgetEstimate } from '@/services/api/providerBudgets';
 import { isRecord } from '@/utils/helpers';
 
-export interface ConfiguredCredit {
-  id: string;
+interface CreditTarget {
+  name?: string;
   provider: 'claude' | 'codex';
   connection: number;
   key: number;
+}
+
+export interface ConfiguredCredit extends CreditTarget {
+  id: string;
   budgetUsd: number;
   balanceUsd: number;
   resetDate?: string;
   asOf?: string;
+}
+
+function connectionName(group: Record<string, unknown>): string | undefined {
+  const name = typeof group.name === 'string' ? group.name.trim() : '';
+  if (!name || name.length > 72 || /^(?:sk-|bearer )/i.test(name)) return;
+  if (
+    Array.isArray(group.keys) &&
+    group.keys.some(
+      (k) =>
+        isRecord(k) &&
+        typeof k['api-key'] === 'string' &&
+        k['api-key'] &&
+        name.includes(k['api-key'])
+    )
+  )
+    return;
+  return name;
+}
+
+// A missing budget is not a zero balance. Keep unconfigured keys discoverable.
+export function pendingCreditKeys(config: Config | null): CreditTarget[] {
+  const result: CreditTarget[] = [];
+  for (const provider of ['claude', 'codex'] as const) {
+    const groups = config?.providerGroups?.[provider];
+    if (!Array.isArray(groups)) continue;
+    groups.forEach((group, connection) => {
+      if (!isRecord(group) || !Array.isArray(group.keys)) return;
+      group.keys.forEach((member, key) => {
+        if (!isRecord(member) || member['credit-budget'] != null) return;
+        if (typeof member['api-key'] !== 'string' || !member['api-key'].trim()) return;
+        result.push({
+          provider,
+          name: connectionName(group),
+          connection: connection + 1,
+          key: key + 1,
+        });
+      });
+    });
+  }
+  return result;
 }
 
 export function configuredCredits(config: Config | null): ConfiguredCredit[] {
@@ -35,6 +79,7 @@ export function configuredCredits(config: Config | null): ConfiguredCredit[] {
         return [
           {
             id: budget.id,
+            name: connectionName(group),
             provider,
             connection: connection + 1,
             key: index + 1,

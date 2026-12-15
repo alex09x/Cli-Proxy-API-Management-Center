@@ -5,15 +5,18 @@ import creditStyles from './CreditBudgetEditor.module.scss';
 
 export function CreditBudgetEditor({
   value,
+  estimatedBalance,
   disabled,
   onChange,
 }: {
   value?: CreditBudgetDraft;
+  estimatedBalance?: number;
   disabled: boolean;
   onChange: (value: CreditBudgetDraft) => void;
 }) {
   const { t } = useTranslation();
   const draft = value ?? readCreditBudgetDraft();
+  const showEstimate = estimatedBalance !== undefined && !draft.balanceEdited;
   const patch = (change: Partial<CreditBudgetDraft>) => onChange({ ...draft, ...change });
   return (
     <fieldset className={creditStyles.block} disabled={disabled}>
@@ -42,13 +45,16 @@ export function CreditBudgetEditor({
               />
             </label>
             <label>
-              {t('apiCredits.balance')}
+              <span>
+                {t('apiCredits.balance')}
+                {showEstimate && <small> · {t('apiCredits.estimated')}</small>}
+              </span>
               <input
                 className={styles.input}
                 type="number"
                 min="0"
                 step="any"
-                value={draft.balance}
+                value={showEstimate ? Number(estimatedBalance.toFixed(6)) : draft.balance}
                 onChange={(e) => patch({ balance: e.target.value, balanceEdited: true })}
               />
             </label>

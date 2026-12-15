@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { BrandLogo } from '@/features/providers/components/BrandLogo';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore, useConfigStore, useQuotaStore } from '@/stores';
 import { providerBudgetsApi, type ProviderBudgetEstimate } from '@/services/api/providerBudgets';
 import {
   configuredCredits,
+  pendingCreditKeys,
   creditPercent,
   matchCreditEstimate,
   type ConfiguredCredit,
@@ -32,7 +34,10 @@ export function ProviderCreditCard({
   return (
     <article className={styles.card}>
       <div className={styles.cardHeader}>
-        <strong>{credit.provider === 'claude' ? 'Claude' : 'Codex'}</strong>
+        <strong>
+          <BrandLogo brand={credit.provider} size={22} />
+          {credit.name || (credit.provider === 'claude' ? 'Claude' : 'Codex')}
+        </strong>
         <span>{t(estimate ? 'apiCredits.estimated' : 'apiCredits.manual')}</span>
       </div>
       <p>{t('apiCredits.connectionKey', { connection: credit.connection, key: credit.key })}</p>
@@ -46,20 +51,22 @@ export function ProviderCreditCard({
         aria-label={t('apiCredits.remaining')}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(percent)}
+        aria-valuenow={Number(percent.toFixed(2))}
         aria-valuetext={`${money(balance)} / ${money(budget)}`}
       >
         <span style={{ width: `${percent}%` }} />
       </div>
       <div className={styles.meta}>
-        <span>{t('apiCredits.percent', { percent: Math.round(percent) })}</span>
+        <span>{t('apiCredits.percent', { percent: Number(percent.toFixed(2)) })}</span>
         {estimate && <span>{t('apiCredits.spent', { amount: money(estimate.spentUsd) })}</span>}
       </div>
-      <p>
-        {credit.resetDate
-          ? t('apiCredits.renewalDate', { date: credit.resetDate })
-          : t('apiCredits.noReset')}
-      </p>
+      {!estimate?.nextResetAt && (
+        <p>
+          {credit.resetDate
+            ? t('apiCredits.renewalDate', { date: credit.resetDate })
+            : t('apiCredits.noReset')}
+        </p>
+      )}
       {estimate?.nextResetAt && (
         <p>
           {t('apiCredits.nextReset', {
@@ -139,12 +146,16 @@ export function ProviderCredits() {
     };
   }, [refresh]);
   const credits = connected && configGeneration === generation ? configuredCredits(config) : [];
+  const pending = connected && configGeneration === generation ? pendingCreditKeys(config) : [];
   const state = connected && snapshot?.generation === generation ? snapshot : null;
   return (
     <section className={styles.section} aria-label={t('apiCredits.title')}>
       <div className={styles.header}>
         <div>
-          <h2>{t('apiCredits.title')}</h2>
+          <h2>
+            {t('apiCredits.title')}{' '}
+            <span className={styles.count}>{credits.length + pending.length}</span>
+          </h2>
           <p>{t('apiCredits.disclaimer')}</p>
         </div>
         <button type="button" disabled={!connected || loading} onClick={() => void refresh()}>
@@ -170,12 +181,33 @@ export function ProviderCredits() {
             estimate={matchCreditEstimate(credit, state?.items ?? [])}
           />
         ))}
+        {pending.map((key) => {
+          const target = `${key.provider}-${key.connection}-${key.key}`;
+          return (
+            <article className={`${styles.card} ${styles.pending}`} key={target}>
+              <div className={styles.cardHeader}>
+                <strong>
+                  <BrandLogo brand={key.provider} size={22} />
+                  {key.name || (key.provider === 'claude' ? 'Claude' : 'Codex')}
+                </strong>
+              </div>
+              <p>{t('apiCredits.connectionKey', { connection: key.connection, key: key.key })}</p>
+              <Link to={`/ai-providers?credit-setup=${target}`} className={styles.edit}>
+                {t('apiCredits.track')}
+              </Link>
+            </article>
+          );
+        })}
       </div>
-      {connected && !loading && credits.length === 0 && (
-        <p>
-          {t('apiCredits.empty')} · <Link to="/ai-providers">{t('apiCredits.configure')}</Link>
-        </p>
-      )}
+      {connected &&
+        state?.status !== 'error' &&
+        !loading &&
+        credits.length === 0 &&
+        pending.length === 0 && (
+          <p>
+            {t('apiCredits.empty')} · <Link to="/ai-providers">{t('apiCredits.configure')}</Link>
+          </p>
+        )}
     </section>
   );
 }

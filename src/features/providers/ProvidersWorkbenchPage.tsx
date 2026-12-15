@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
@@ -110,30 +110,53 @@ export function ProvidersWorkbenchPage({ fixedBrand }: ProvidersWorkbenchPagePro
   const allGroups = useMemo(() => workbench.snapshot?.groups ?? [], [workbench.snapshot]);
   const [searchParams, setSearchParams] = useSearchParams();
   const budgetId = searchParams.get('credit-budget');
+  const setup = searchParams.get('credit-setup');
+  const location = useLocation();
+  const openedFromQuota = useRef<string | null>(null);
   useEffect(() => {
-    if (!budgetId || !connected || workbench.isFetching) return;
+    // A transition layer can keep its original search parameters after
+    // replace(). A later refresh must never reopen a dismissed sheet.
+    if (!isCurrentLayer || openedFromQuota.current === location.key) return;
+    if ((!budgetId && !setup) || !connected || workbench.isFetching) return;
     for (const group of allGroups) {
       if (group.id !== 'claude' && group.id !== 'codex') continue;
       const section = group.nativeSections?.find((entry) =>
         entry.members.some((member) => {
           const raw = member.raw as import('@/types').ProviderKeyConfig;
-          return raw.creditBudget?.id === budgetId;
+          if (budgetId) return raw.creditBudget?.id === budgetId;
+          const source = raw.source;
+          return (
+            !raw.creditBudget &&
+            source?.keyIndex !== undefined &&
+            setup === `${group.id}-${source.groupIndex + 1}-${source.keyIndex + 1}`
+          );
         })
       );
       if (!section) continue;
+      openedFromQuota.current = location.key;
       setUiState((prev) => ({ ...prev, activeBrand: group.id }));
       setSheetState({ open: true, brand: group.id, mode: 'edit', section, resource: null });
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
           next.delete('credit-budget');
+          next.delete('credit-setup');
           return next;
         },
         { replace: true }
       );
       break;
     }
-  }, [allGroups, budgetId, connected, setSearchParams, workbench.isFetching]);
+  }, [
+    allGroups,
+    budgetId,
+    setup,
+    connected,
+    setSearchParams,
+    workbench.isFetching,
+    isCurrentLayer,
+    location.key,
+  ]);
   const groups = useMemo(
     () =>
       fixedBrand

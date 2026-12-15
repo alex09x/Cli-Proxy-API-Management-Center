@@ -1,6 +1,7 @@
 import { isRecord } from '@/utils/helpers';
 
 export interface CreditBudgetDraft {
+  id?: string;
   enabled: boolean;
   budget: string;
   balance: string;
@@ -11,6 +12,7 @@ export interface CreditBudgetDraft {
 
 export function readCreditBudgetDraft(raw?: Record<string, unknown>): CreditBudgetDraft {
   return {
+    id: typeof raw?.id === 'string' ? raw.id : undefined,
     enabled: !!raw,
     budget: raw ? String(raw['budget-usd'] ?? '') : '',
     balance: raw ? String(raw['balance-usd'] ?? '') : '',
