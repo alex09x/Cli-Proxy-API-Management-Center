@@ -31,6 +31,8 @@ import {
 } from '../quotaTimelineModel';
 import type { TimelineLane, TimelineMode } from '../quotaTimelineModel';
 import type { QuotaFileEntry } from '../logic';
+import type { KeyRow } from '../unifiedQuota';
+import { buildCreditLane, projectCreditWindows, type CreditLane } from '../creditTimeline';
 import type { QuotaCardState } from '../providers';
 import { resolveAntigravityGroupLabelKey } from '../providers/antigravity/labels';
 import styles from './QuotaTimeline.module.scss';
@@ -48,7 +50,7 @@ const formatTime = (ms: number) => {
 };
 
 export interface QuotaTimelineProps {
-  entries: QuotaFileEntry[];
+  entries: (QuotaFileEntry | KeyRow)[];
   /**
    * Quota state for an entry. An entry carries only the file and its provider —
    * loaded quota lives in the store — so the lookup is injected rather than read
@@ -74,7 +76,7 @@ export function QuotaTimeline({
   initialMode = 'weekly',
   initialOffset = 0,
 }: QuotaTimelineProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [mode, setMode] = useState<TimelineMode>(initialMode);
   const [offset, setOffset] = useState(initialOffset);
 
@@ -94,15 +96,19 @@ export function QuotaTimeline({
 
   const laneInputs = useMemo(
     () =>
-      entries.map((entry) => ({
-        name: getQuotaCacheKey(entry.file),
-        displayName:
-          entry.type === 'devin'
-            ? getQuotaDisplayName(entry.file)
-            : displayNameFor(entry.file.name),
-        provider: entry.type,
-        quota: quotaFor(entry),
-      })),
+      entries.map((entry) =>
+        'credit' in entry
+          ? entry
+          : {
+              name: getQuotaCacheKey(entry.file),
+              displayName:
+                entry.type === 'devin'
+                  ? getQuotaDisplayName(entry.file)
+                  : displayNameFor(entry.file.name),
+              provider: entry.type,
+              quota: quotaFor(entry),
+            }
+      ),
     [entries, quotaFor, displayNameFor]
   );
 
@@ -110,29 +116,42 @@ export function QuotaTimeline({
   // real quota window. Once there is timeline data, however, changing zoom must
   // never remove the whole panel just because that mode has no matching lanes.
   const hasAnyLane = useMemo(
-    () => laneInputs.some((input) => buildTimelineLanes(input).some(laneHasWindow)),
+    () =>
+      laneInputs.some((input) =>
+        'credit' in input ? 'id' in input.credit : buildTimelineLanes(input).some(laneHasWindow)
+      ),
     [laneInputs]
   );
 
   const lanes = useMemo(
     () =>
-      laneInputs
-        .flatMap((input) =>
-          buildTimelineLanes(
-            {
-              ...input,
-              // Select a window independently within each quota group.
-              // Session mode must not reinterpret longer periods as 5-hour resets.
-              maxPeriodHours: mode === 'session' ? 5 : span.days * 24,
-            },
-            (label) => {
-              const key = resolveAntigravityGroupLabelKey(label);
-              return key ? t(`antigravity_quota.${key}`, { defaultValue: label }) : label;
-            }
-          )
-        )
-        .filter((lane) => laneHasWindow(lane) && (mode !== 'session' || lane.periodHours === 5)),
-    [laneInputs, mode, span.days, t]
+      laneInputs.flatMap<TimelineLane | CreditLane>((input) => {
+        if ('credit' in input) {
+          if (mode === 'session') return [];
+          const lane = buildCreditLane(
+            input,
+            t('apiCredits.connectionKey', {
+              connection: input.credit.connection,
+              key: input.credit.key,
+            }),
+            i18n.language
+          );
+          return lane ? [lane] : [];
+        }
+        return buildTimelineLanes(
+          {
+            ...input,
+            // Select a window independently within each quota group.
+            // Session mode must not reinterpret longer periods as 5-hour resets.
+            maxPeriodHours: mode === 'session' ? 5 : span.days * 24,
+          },
+          (label) => {
+            const key = resolveAntigravityGroupLabelKey(label);
+            return key ? t(`antigravity_quota.${key}`, { defaultValue: label }) : label;
+          }
+        ).filter((lane) => laneHasWindow(lane) && (mode !== 'session' || lane.periodHours === 5));
+      }),
+    [laneInputs, mode, span.days, t, i18n.language]
   );
 
   /** Weekly: one cell per day. Session: one per 6 hours. */
@@ -327,7 +346,7 @@ export function QuotaTimeline({
 }
 
 interface LaneProps {
-  lane: TimelineLane;
+  lane: TimelineLane | CreditLane;
   span: { startMs: number; endMs: number; days: number };
   now: number;
   mode: TimelineMode;
@@ -340,7 +359,10 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
   const { t, i18n } = useTranslation();
 
   const windows = useMemo(
-    () => projectLane(lane, span.startMs, span.endMs, now, mode),
+    () =>
+      'credit' in lane
+        ? projectCreditWindows(lane, span.startMs, span.endMs, now)
+        : projectLane(lane, span.startMs, span.endMs, now, mode),
     [lane, span, now, mode]
   );
   const resetCredits = useMemo(
@@ -354,16 +376,22 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
 
   // Sub-day windows are labelled in hours — rounding 5h to days gives "0d".
   const periodLabel =
-    mode === 'session'
-      ? '5h'
-      : !lane.periodHours
-        ? ''
-        : lane.periodHours < 24
-          ? `${Math.round(lane.periodHours)}h`
-          : `${Math.round(lane.periodHours / 24)}d`;
+    'credit' in lane
+      ? 'API'
+      : mode === 'session'
+        ? '5h'
+        : !lane.periodHours
+          ? ''
+          : lane.periodHours < 24
+            ? `${Math.round(lane.periodHours)}h`
+            : `${Math.round(lane.periodHours / 24)}d`;
 
   return (
-    <div className={styles.lane} style={{ '--provider-accent': color.text } as CSSProperties}>
+    <div
+      className={styles.lane}
+      data-credit-lane={'credit' in lane ? '' : undefined}
+      style={{ '--provider-accent': color.text } as CSSProperties}
+    >
       <div className={styles.laneHead}>
         <div className={styles.laneTop}>
           <span className={styles.laneDot} />
@@ -413,20 +441,26 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
             // and the detail lives in the tooltip.
             const showLabel = window.widthPercent > (mode === 'session' ? 4.5 : 9);
             const endText =
-              mode === 'session'
-                ? formatTime(window.endMs)
-                : `${formatDay(window.endMs)} ${formatTime(window.endMs)}`;
+              'credit' in lane && !lane.credit.day
+                ? t('apiCredits.noReset')
+                : mode === 'session'
+                  ? formatTime(window.endMs)
+                  : `${formatDay(window.endMs)} ${formatTime(window.endMs)}`;
 
             return (
               <div
                 key={window.startMs}
                 className={`${styles.window} ${styles[`window${capitalize(window.state)}`]}`}
                 style={{ left: `${window.leftPercent}%`, width: `${window.widthPercent}%` }}
-                title={`${lane.displayName}\n${formatDay(window.startMs)} ${formatTime(
-                  window.startMs
-                )} → ${formatDay(window.endMs)} ${formatTime(window.endMs)}${
-                  window.remaining !== null ? `\n${window.remaining}% remaining` : ''
-                }`}
+                title={
+                  'credit' in lane && !lane.credit.day
+                    ? `${lane.displayName} · ${lane.credit.amount} · ${endText}`
+                    : `${lane.displayName}\n${formatDay(window.startMs)} ${formatTime(
+                        window.startMs
+                      )} → ${formatDay(window.endMs)} ${formatTime(window.endMs)}${
+                        window.remaining !== null ? `\n${window.remaining}% remaining` : ''
+                      }`
+                }
               >
                 {/* Only the API-reported current window has meaningful usage;
                     projected windows intentionally have no fill. */}

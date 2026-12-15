@@ -111,6 +111,42 @@ export function ProvidersWorkbenchPage({ fixedBrand }: ProvidersWorkbenchPagePro
   const [searchParams, setSearchParams] = useSearchParams();
   const budgetId = searchParams.get('credit-budget');
   const setup = searchParams.get('credit-setup');
+  const focusReset = searchParams.get('focus-reset') === '1';
+  const [dateTarget, setDateTarget] = useState<string | null>(null);
+  useEffect(() => {
+    if (!dateTarget || !sheetState.open || !isCurrentLayer) return;
+    const focusDate = () => {
+      const field = document.querySelector<HTMLInputElement>(
+        `[data-credit-date="${CSS.escape(dateTarget)}"]`
+      );
+      if (!field || field.disabled || field.getClientRects().length === 0) return false;
+      field.focus({ preventScroll: true });
+      field.scrollIntoView({ block: 'center', behavior: 'instant' });
+      setDateTarget(null);
+      return true;
+    };
+    const frame = requestAnimationFrame(() => {
+      if (focusDate()) return;
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['disabled', 'hidden'],
+      });
+    });
+    const observer = new MutationObserver(() => {
+      if (focusDate()) observer.disconnect();
+    });
+    const timer = window.setTimeout(() => {
+      observer.disconnect();
+      setDateTarget(null);
+    }, 2500);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [dateTarget, sheetState.open, isCurrentLayer]);
   const location = useLocation();
   const openedFromQuota = useRef<string | null>(null);
   useEffect(() => {
@@ -134,6 +170,7 @@ export function ProvidersWorkbenchPage({ fixedBrand }: ProvidersWorkbenchPagePro
       );
       if (!section) continue;
       openedFromQuota.current = location.key;
+      setDateTarget(focusReset ? budgetId : null);
       setUiState((prev) => ({ ...prev, activeBrand: group.id }));
       setSheetState({ open: true, brand: group.id, mode: 'edit', section, resource: null });
       setSearchParams(
@@ -141,6 +178,7 @@ export function ProvidersWorkbenchPage({ fixedBrand }: ProvidersWorkbenchPagePro
           const next = new URLSearchParams(prev);
           next.delete('credit-budget');
           next.delete('credit-setup');
+          next.delete('focus-reset');
           return next;
         },
         { replace: true }
@@ -150,6 +188,7 @@ export function ProvidersWorkbenchPage({ fixedBrand }: ProvidersWorkbenchPagePro
   }, [
     allGroups,
     budgetId,
+    focusReset,
     setup,
     connected,
     setSearchParams,

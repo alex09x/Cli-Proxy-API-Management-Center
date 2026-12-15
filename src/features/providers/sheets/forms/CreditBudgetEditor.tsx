@@ -63,6 +63,7 @@ export function CreditBudgetEditor({
               <input
                 className={styles.input}
                 type="date"
+                data-credit-date={draft.id}
                 value={draft.resetDate}
                 onChange={(e) => patch({ resetDate: e.target.value })}
               />

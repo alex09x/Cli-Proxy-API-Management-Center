@@ -78,7 +78,25 @@ export function ProviderCreditCard({
           <span className={classes.quotaModel} title={t('apiCredits.disclaimer')}>
             API · {badge}
           </span>
-          <span className={classes.quotaMeta}>
+          <Link
+            className={`${classes.quotaMeta} ${styles.editReset}`}
+            to={`/ai-providers?credit-budget=${encodeURIComponent(credit.id)}&focus-reset=1`}
+            title={t('apiCredits.renewal')}
+            aria-label={`${t('apiCredits.renewal')} · ${credit.name || keyLabel}`}
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="5" width="18" height="16" rx="3" />
+              <path d="M7 3v4m10-4v4M3 10h18" />
+            </svg>
             {reset ? (
               <time
                 className={classes.quotaReset}
@@ -95,7 +113,7 @@ export function ProviderCreditCard({
                 {credit.resetDate || t('apiCredits.noReset')}
               </span>
             )}
-          </span>
+          </Link>
         </div>
         <div className={classes.quotaRow}>
           <div className={classes.quotaRowHeader}>

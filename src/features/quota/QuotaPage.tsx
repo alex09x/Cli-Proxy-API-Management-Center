@@ -576,7 +576,7 @@ export function QuotaPage() {
 
         {/* 时间线只比较当前页凭证，避免大量凭证一次性生成无界泳道。 */}
         <QuotaTimeline
-          entries={pageItems}
+          entries={visibleRows}
           quotaFor={getQuota}
           displayNameFor={displayNameFor}
           resolvedTheme={resolvedTheme}

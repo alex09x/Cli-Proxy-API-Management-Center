@@ -112,12 +112,14 @@ test.skipIf(!origin || !playwright)(
       expect(calls.config).toBeGreaterThan(before.config);
       expect(calls.files).toBeGreaterThan(before.files);
       expect(calls.upstream).toBeGreaterThan(before.upstream);
-      const filters = page.getByRole('group', {name:'All',exact:true});
+      const filters = page.getByRole('group', { name: 'All', exact: true });
       await filters.getByRole('button', { name: /Codex\s*3/ }).click();
-      await page.getByText('codex-api', { exact: true }).waitFor();
+      await page.locator('main article').getByText('codex-api', { exact: true }).waitFor();
+      expect(await page.locator('[data-credit-lane]').count()).toBe(1);
       expect(await page.getByText('ant', { exact: true }).count()).toBe(0);
       await filters.getByRole('button', { name: /Claude\s*4/ }).click();
-      await page.getByText('ant2', { exact: true }).waitFor();
+      await page.locator('main article').getByText('ant2', { exact: true }).waitFor();
+      expect(await page.locator('[data-credit-lane]').count()).toBe(2);
       expect(await page.getByText('codex-api', { exact: true }).count()).toBe(0);
       await page
         .locator('main input[type=search],main input[placeholder*="Search"]')
@@ -131,6 +133,13 @@ test.skipIf(!origin || !playwright)(
         .waitFor();
       expect(calls.upstream).toBe(probes);
       expect(calls.credits).toBe(before.credits + 2);
+      expect(await page.locator('[data-credit-lane]').count()).toBe(1);
+      await page.locator('main article a[href*="focus-reset"]').first().click();
+      const date = page.locator('input[type=date][data-credit-date="ant2"]');
+      await date.waitFor();
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute('data-credit-date') === 'ant2'
+      );
     } finally {
       await browser.close();
     }
