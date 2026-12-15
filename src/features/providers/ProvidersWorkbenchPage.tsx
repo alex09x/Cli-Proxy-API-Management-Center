@@ -1,4 +1,5 @@
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
@@ -107,6 +108,32 @@ export function ProvidersWorkbenchPage({ fixedBrand }: ProvidersWorkbenchPagePro
   );
 
   const allGroups = useMemo(() => workbench.snapshot?.groups ?? [], [workbench.snapshot]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const budgetId = searchParams.get('credit-budget');
+  useEffect(() => {
+    if (!budgetId || !connected || workbench.isFetching) return;
+    for (const group of allGroups) {
+      if (group.id !== 'claude' && group.id !== 'codex') continue;
+      const section = group.nativeSections?.find((entry) =>
+        entry.members.some((member) => {
+          const raw = member.raw as import('@/types').ProviderKeyConfig;
+          return raw.creditBudget?.id === budgetId;
+        })
+      );
+      if (!section) continue;
+      setUiState((prev) => ({ ...prev, activeBrand: group.id }));
+      setSheetState({ open: true, brand: group.id, mode: 'edit', section, resource: null });
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('credit-budget');
+          return next;
+        },
+        { replace: true }
+      );
+      break;
+    }
+  }, [allGroups, budgetId, connected, setSearchParams, workbench.isFetching]);
   const groups = useMemo(
     () =>
       fixedBrand

@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ProviderCredits } from './components/ProviderCredits';
 import { authFilesApi } from '@/services/api';
 import { Button } from '@/components/ui/Button';
 import { CardLayoutSwitch } from '@/components/ui/CardLayoutSwitch';
@@ -399,6 +400,7 @@ export function QuotaPage() {
         onRefreshPage={handleRefreshPage}
       />
 
+      <ProviderCredits />
       <section className={styles.workbench}>
         {/* 提供商导航与搜索工具栏分层，避免不同控件争夺视觉焦点。 */}
         <div className={styles.tabsRow} data-reveal>

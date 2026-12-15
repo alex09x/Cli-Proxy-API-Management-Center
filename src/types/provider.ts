@@ -102,6 +102,7 @@ export interface GeminiKeyConfig
 
 export interface ProviderKeyConfig
   extends ProviderRuntimePolicy, NativeKeyOptions, ProviderBehaviorOptions {
+  creditBudget?: Record<string, unknown>;
   source?: ProviderSource;
   apiKey: string;
   priority?: number;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { buildCreditBudget } from './creditBudget';
 import { useTranslation } from 'react-i18next';
 import { guardConfigConnection } from '@/services/api/configValue';
 import { providersApi } from '@/services/api';
@@ -163,6 +164,10 @@ export const buildProviderKeyConfig = (
   const excluded = buildExcludedModels(input.excludedModelsText, input.disabled, brand);
   const apiKeyChanged = input.apiKey.trim().length > 0;
   const next: ProviderKeyConfig = {
+    creditBudget:
+      brand === 'claude' || brand === 'codex'
+        ? buildCreditBudget(input.creditBudget, existing?.creditBudget)
+        : existing?.creditBudget,
     source: existing?.source,
     apiKey: apiKeyChanged ? input.apiKey.trim() : (existing?.apiKey ?? ''),
     priority: input.priority,

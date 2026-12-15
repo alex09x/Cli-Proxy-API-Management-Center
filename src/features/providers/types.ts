@@ -209,6 +209,7 @@ export interface CloakInput {
 }
 
 export interface ProviderEntryFormInput extends ProviderBehaviorOptions, NativeKeyOptions {
+  creditBudget?: import('./creditBudget').CreditBudgetDraft;
   memberModes?: MemberModes;
   /** OpenAI 创建时只在 apiKeyEntries 中传 */
   apiKey: string;

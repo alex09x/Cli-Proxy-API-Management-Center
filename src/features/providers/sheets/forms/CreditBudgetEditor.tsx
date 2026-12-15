@@ -1,0 +1,86 @@
+import { useTranslation } from 'react-i18next';
+import { readCreditBudgetDraft, type CreditBudgetDraft } from '../../creditBudget';
+import styles from './sharedForm.module.scss';
+import creditStyles from './CreditBudgetEditor.module.scss';
+
+export function CreditBudgetEditor({
+  value,
+  disabled,
+  onChange,
+}: {
+  value?: CreditBudgetDraft;
+  disabled: boolean;
+  onChange: (value: CreditBudgetDraft) => void;
+}) {
+  const { t } = useTranslation();
+  const draft = value ?? readCreditBudgetDraft();
+  const patch = (change: Partial<CreditBudgetDraft>) => onChange({ ...draft, ...change });
+  return (
+    <fieldset className={creditStyles.block} disabled={disabled}>
+      <legend>{t('apiCredits.optionalBudget')}</legend>
+      <label className={creditStyles.toggle}>
+        <input
+          type="checkbox"
+          checked={draft.enabled}
+          onChange={(e) => patch({ enabled: e.target.checked })}
+        />
+        {t('apiCredits.track')}
+      </label>
+      {draft.enabled && (
+        <>
+          <p className={creditStyles.hint}>{t('apiCredits.baselineHint')}</p>
+          <div className={creditStyles.fields}>
+            <label>
+              {t('apiCredits.budget')}
+              <input
+                className={styles.input}
+                type="number"
+                min="0"
+                step="any"
+                value={draft.budget}
+                onChange={(e) => patch({ budget: e.target.value })}
+              />
+            </label>
+            <label>
+              {t('apiCredits.balance')}
+              <input
+                className={styles.input}
+                type="number"
+                min="0"
+                step="any"
+                value={draft.balance}
+                onChange={(e) => patch({ balance: e.target.value, balanceEdited: true })}
+              />
+            </label>
+            <label>
+              {t('apiCredits.renewal')}
+              <input
+                className={styles.input}
+                type="date"
+                value={draft.resetDate}
+                onChange={(e) => patch({ resetDate: e.target.value })}
+              />
+            </label>
+          </div>
+          <p className={creditStyles.hint}>{t('apiCredits.renewalHint')}</p>
+          <details>
+            <summary>{t('apiCredits.advancedPrices')}</summary>
+            <label>
+              {t('apiCredits.pricesHint')}
+              <textarea
+                className={styles.input}
+                rows={5}
+                value={draft.prices}
+                spellCheck={false}
+                placeholder={
+                  '{"model-id":{"input":3,"output":15,"cache-read":0.3,"cache-write":3.75}}'
+                }
+                onChange={(e) => patch({ prices: e.target.value })}
+              />
+            </label>
+          </details>
+        </>
+      )}
+    </fieldset>
+  );
+}

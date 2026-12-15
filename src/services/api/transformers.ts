@@ -142,6 +142,7 @@ const normalizeProviderKeyConfig = (
   if (!trimmed && !allowKeyless) return null;
 
   const config: ProviderKeyConfig = { apiKey: trimmed, ...normalizeRuntimePolicy(record) };
+  if (isRecord(record?.['credit-budget'])) config.creditBudget = { ...record['credit-budget'] };
   const pool = normalizeConnectionPool(record?.['connection-pool']);
   if (pool) config.connectionPool = pool;
   const location = record?.['openapi-location'];
@@ -362,6 +363,7 @@ export const normalizeProviderGroups = (groups: unknown, family?: ProviderFamily
       });
       // Pool settings are edited as sparse overrides, never as a flattened group copy.
       effective['connection-pool'] = key['connection-pool'];
+      effective['credit-budget'] = key['credit-budget'];
       const config = normalizeProviderKeyConfig(
         effective,
         supportsEndpointOnlyKey(family) &&

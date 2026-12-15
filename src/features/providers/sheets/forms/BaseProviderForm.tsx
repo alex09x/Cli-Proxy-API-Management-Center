@@ -1,3 +1,5 @@
+import { CreditBudgetEditor } from './CreditBudgetEditor';
+import { readCreditBudgetDraft, validateCreditBudget } from '../../creditBudget';
 import {
   useEffect,
   useId,
@@ -216,6 +218,7 @@ function buildInitialForm(
     // empty field is preserved on save via buildProviderKeyConfig's existing fallback.
     apiKey: '',
     name: '',
+    creditBudget: readCreditBudgetDraft(cfg.creditBudget),
     baseUrl: cfg.baseUrl ?? '',
     proxyUrl: cfg.proxyUrl ?? '',
     prefix: cfg.prefix ?? '',
@@ -298,6 +301,8 @@ function validate(
   scope: Scope,
   t: TFunction
 ): string | null {
+  const creditError = validateCreditBudget(form.creditBudget);
+  if (creditError) return t(creditError);
   const descriptor = PROVIDER_DESCRIPTORS[brand];
   const poolError = validateConnectionPool(form.connectionPool, initialForm.connectionPool);
   if (poolError) return t(poolError);
@@ -1293,6 +1298,13 @@ function MemberRow({
           <IconX size={14} />
         </button>
       </div>
+      {(brand === 'claude' || brand === 'codex') && (
+        <CreditBudgetEditor
+          value={row.input.creditBudget}
+          disabled={mutating}
+          onChange={(creditBudget) => update((prev) => ({ ...prev, creditBudget }))}
+        />
+      )}
       <div id={`${id}-options`} hidden={!advanced}>
         {(advanced || (!row.resource && index === 0)) && (
           <div className={styles.memberPanel}>

@@ -95,6 +95,9 @@ const serializeProviderKey = (config: ProviderKeyConfig, family: ProviderFamily)
     ...serializeConnectionPool(config),
     ...serializeRuntimePolicy(config),
   };
+  if ((family === 'claude' || family === 'codex') && config.creditBudget !== undefined) {
+    payload['credit-budget'] = config.creditBudget;
+  }
   if (config.priority !== undefined) payload.priority = config.priority;
   if (config.weight !== undefined) payload.weight = config.weight;
   if (config.prefix?.trim()) payload.prefix = config.prefix.trim();
