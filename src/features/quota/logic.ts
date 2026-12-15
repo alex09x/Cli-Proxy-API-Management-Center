@@ -101,11 +101,11 @@ export function filterEntriesBySearch(entries: QuotaFileEntry[], search: string)
  * The original index is the final tiebreak, making stability an asserted
  * property rather than an assumption about the engine's sort.
  */
-export function sortQuotaEntries(
-  entries: QuotaFileEntry[],
+export function sortQuotaEntries<T = QuotaFileEntry>(
+  entries: T[],
   mode: QuotaSortMode,
-  resolveNextRecoveryMs: (entry: QuotaFileEntry) => number | null
-): QuotaFileEntry[] {
+  resolveNextRecoveryMs: (entry: T) => number | null
+): T[] {
   if (mode !== 'soonest') return [...entries];
 
   // Decorate once — resolving pokes at provider-shaped state per entry.
@@ -120,7 +120,9 @@ export function sortQuotaEntries(
     .map((decorated) => decorated.entry);
 }
 
-export function buildTabCounts(entries: QuotaFileEntry[]): Record<string, number> {
+export function buildTabCounts(
+  entries: ReadonlyArray<Pick<QuotaFileEntry, 'type'>>
+): Record<string, number> {
   const counts: Record<string, number> = { all: entries.length };
   for (const type of QUOTA_TAB_ORDER) {
     counts[type] = 0;

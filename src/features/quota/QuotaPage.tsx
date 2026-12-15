@@ -10,7 +10,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ProviderCredits } from './components/ProviderCredits';
+import { useProviderCredits } from './hooks/useProviderCredits';
+import { fileRows, mergeQuotaRows, selectQuotaRows, refreshQuotaSources } from './unifiedQuota';
 import { authFilesApi } from '@/services/api';
 import { Button } from '@/components/ui/Button';
 import { CardLayoutSwitch } from '@/components/ui/CardLayoutSwitch';
@@ -45,10 +46,7 @@ import {
   buildTabCounts,
   canRefreshQuotaAfterList,
   classifyQuotaFiles,
-  filterEntriesByTab,
-  filterEntriesBySearch,
   paginate,
-  sortQuotaEntries,
   type QuotaFileEntry,
 } from './logic';
 import { nextRecoveryMs } from './resetSchedule';
@@ -128,7 +126,13 @@ export function QuotaPage() {
     }
   }, [connectionStatus, sessionGeneration, t]);
 
-  useHeaderRefresh(loadFiles);
+  const credits = useProviderCredits();
+  const refreshCredits = credits.refresh;
+  const reloadSources = useCallback(
+    () => refreshQuotaSources(loadFiles, refreshCredits),
+    [loadFiles, refreshCredits]
+  );
+  useHeaderRefresh(reloadSources);
 
   useEffect(() => {
     void loadFiles();
@@ -193,7 +197,11 @@ export function QuotaPage() {
   const sortNow = sortMode === 'default' ? 0 : tick;
 
   const entries = useMemo(() => classifyQuotaFiles(files), [files]);
-  const tabCounts = useMemo(() => buildTabCounts(entries), [entries]);
+  const rows = useMemo(
+    () => mergeQuotaRows(entries, credits.config, credits.estimates ?? []),
+    [entries, credits.config, credits.estimates]
+  );
+  const tabCounts = useMemo(() => buildTabCounts(rows), [rows]);
   // Account-level settings span every page and tab, so count over all entries.
   const codexCreditOverageCounts = useMemo(
     () =>
@@ -201,10 +209,6 @@ export function QuotaPage() {
         entries.filter((entry) => entry.type === 'codex').map((entry) => entry.file)
       ),
     [entries]
-  );
-  const filteredEntries = useMemo(
-    () => filterEntriesBySearch(filterEntriesByTab(entries, tab), search),
-    [entries, tab, search]
   );
   const handleSearchChange = useCallback((value: string) => {
     setSearch(value);
@@ -217,14 +221,16 @@ export function QuotaPage() {
   );
   // 排序在分页之前：否则「最快恢复」只在当前页内成立。
   const sortedEntries = useMemo(
-    () => sortQuotaEntries(filteredEntries, sortMode, resolveNextRecovery),
-    [filteredEntries, sortMode, resolveNextRecovery]
+    () => selectQuotaRows(rows, tab, search, sortMode, resolveNextRecovery),
+    [rows, tab, search, sortMode, resolveNextRecovery]
   );
 
-  const { pageItems, currentPage, totalPages } = useMemo(
-    () => paginate(sortedEntries, page, QUOTA_PAGE_SIZE),
-    [sortedEntries, page]
-  );
+  const {
+    pageItems: visibleRows,
+    currentPage,
+    totalPages,
+  } = useMemo(() => paginate(sortedEntries, page, QUOTA_PAGE_SIZE), [sortedEntries, page]);
+  const pageItems = useMemo(() => fileRows(visibleRows), [visibleRows]);
 
   const handleTabChange = useCallback((next: string) => {
     setTab(next as QuotaTabId);
@@ -265,8 +271,13 @@ export function QuotaPage() {
       if (status === 'success') loaded += 1;
       else if (status === 'error') attention += 1;
     });
+    for (const row of rows) {
+      if ('file' in row) continue;
+      if (row.estimate) loaded += 1;
+      if (!row.estimate || row.estimate.unpricedRequests > 0) attention += 1;
+    }
     return { loadedCount: loaded, attentionCount: attention };
-  }, [entries, quotaByType]);
+  }, [entries, quotaByType, rows]);
 
   // 剪枝：文件列表落定后，各 provider 缓存只保留仍存在的凭证
   useEffect(() => {
@@ -294,32 +305,22 @@ export function QuotaPage() {
   const { batchLoading, loadQuota } = useQuotaBatchLoader();
   const { resettingQuotaName, refreshQuota, resetQuota } = useQuotaActions(disableControls);
 
-  const pendingRefreshRef = useRef<number | null>(null);
-  const prevLoadingRef = useRef(loading);
-
-  // 刷新本页额度：先重取文件列表，待其落定（loading 下降沿）再批量拉当前页额度
-  const handleRefreshPage = useCallback(() => {
+  // Await both reads before selecting the visible OAuth entries. A fast local
+  // response can complete without an intermediate loading render.
+  const [pendingSession, setPendingSession] = useState<number | null>(null);
+  const handleRefreshPage = useCallback(async () => {
     if (disableControls) return;
-    pendingRefreshRef.current = sessionGeneration;
-    void loadFiles();
-  }, [disableControls, loadFiles, sessionGeneration]);
+    const current = sessionGeneration;
+    await reloadSources();
+    if (current === useQuotaStore.getState().cacheGeneration) setPendingSession(current);
+  }, [disableControls, reloadSources, sessionGeneration]);
 
   useEffect(() => {
-    const wasLoading = prevLoadingRef.current;
-    prevLoadingRef.current = loading;
-
-    const requestedSession = pendingRefreshRef.current;
-    if (requestedSession === null) return;
-    if (requestedSession !== sessionGeneration) {
-      pendingRefreshRef.current = null;
-      return;
-    }
-    if (loading || !wasLoading) return;
-
-    pendingRefreshRef.current = null;
+    if (pendingSession === null || loading || credits.loading) return;
+    setPendingSession(null);
     if (
       canRefreshQuotaAfterList(
-        requestedSession,
+        pendingSession,
         sessionGeneration,
         filesGeneration,
         Boolean(error),
@@ -328,7 +329,17 @@ export function QuotaPage() {
     ) {
       void loadQuota(pageItems);
     }
-  }, [disableControls, error, filesGeneration, loading, loadQuota, pageItems, sessionGeneration]);
+  }, [
+    disableControls,
+    error,
+    filesGeneration,
+    loading,
+    credits.loading,
+    loadQuota,
+    pageItems,
+    sessionGeneration,
+    pendingSession,
+  ]);
 
   useDevinQuotaAutoLoad(
     pageItems,
@@ -348,7 +359,7 @@ export function QuotaPage() {
    * 拿到 null —— 不重播。 */
 
   const [cardsAnimated, setCardsAnimated] = useState(false);
-  const enableCardEntrance = !cardsAnimated && !loading && pageItems.length > 0;
+  const enableCardEntrance = !cardsAnimated && !loading && visibleRows.length > 0;
   useEffect(() => {
     if (enableCardEntrance) {
       setCardsAnimated(true);
@@ -356,13 +367,16 @@ export function QuotaPage() {
   }, [enableCardEntrance]);
   const cardEntranceDelay = (index: number): number | null => {
     if (!enableCardEntrance) return null;
-    if (pageItems.length <= 1) return 0;
-    return Math.round((index / (pageItems.length - 1)) * CARD_ENTRANCE_BUDGET_MS);
+    if (visibleRows.length <= 1) return 0;
+    return Math.round((index / (visibleRows.length - 1)) * CARD_ENTRANCE_BUDGET_MS);
   };
 
   /* ---------- 渲染 ---------- */
 
-  const cardKey = (entry: QuotaFileEntry) => `${entry.type}:${getQuotaCacheKey(entry.file)}`;
+  const cardKey = (entry: (typeof visibleRows)[number]) =>
+    'credit' in entry
+      ? `api:${entry.type}:${entry.credit.connection}:${entry.credit.key}`
+      : `${entry.type}:${getQuotaCacheKey(entry.file)}`;
   const renderCard = (entry: QuotaFileEntry, index: number) => {
     const key = cardKey(entry);
     return (
@@ -387,20 +401,19 @@ export function QuotaPage() {
     );
   };
 
-  const isEmpty = !loading && filteredEntries.length === 0;
+  const isEmpty = !loading && sortedEntries.length === 0;
 
   return (
     <div className={styles.page} ref={revealRef}>
       <QuotaHeader
-        totalCount={entries.length}
+        totalCount={rows.length}
         loadedCount={loadedCount}
         attentionCount={attentionCount}
-        refreshing={loading || batchLoading}
+        refreshing={loading || batchLoading || credits.loading || pendingSession !== null}
         disableControls={disableControls}
         onRefreshPage={handleRefreshPage}
       />
 
-      <ProviderCredits />
       <section className={styles.workbench}>
         {/* 提供商导航与搜索工具栏分层，避免不同控件争夺视觉焦点。 */}
         <div className={styles.tabsRow} data-reveal>
@@ -460,7 +473,12 @@ export function QuotaPage() {
           </div>
         )}
 
-        {loading ? (
+        {(credits.status === 'error' || credits.status === 'unsupported') && (
+          <div className={styles.errorBanner} role="status">
+            {t(credits.status === 'error' ? 'apiCredits.loadError' : 'apiCredits.unsupported')}
+          </div>
+        )}
+        {(loading || credits.loading) && !visibleRows.length ? (
           <div className={styles.grid} aria-hidden="true">
             {Array.from({ length: SKELETON_CARD_COUNT }, (_, index) => (
               <Skeleton key={index} height={168} rounded={14} />
@@ -500,15 +518,35 @@ export function QuotaPage() {
             stacked={layout !== 'even'}
             className={layout === 'even' ? styles.grid : undefined}
             {...(layout === 'compact' ? QUOTA_COMPACT_COLUMNS : QUOTA_STACKED_COLUMNS)}
-            items={pageItems.map((entry, index) => ({
-              key: cardKey(entry),
-              node: renderCard(entry, index),
-              settled: getQuota(entry)?.status !== 'loading',
-            }))}
+            items={visibleRows.map((entry, index) =>
+              'credit' in entry
+                ? {
+                    key: cardKey(entry),
+                    node: (
+                      <QuotaCard
+                        keyRow={entry}
+                        resolvedTheme={resolvedTheme}
+                        entranceDelayMs={cardEntranceDelay(index)}
+                        glance={
+                          layout === 'compact' ? !expandedCards.has(cardKey(entry)) : undefined
+                        }
+                        onToggleGlance={() => toggleExpandedCard(cardKey(entry))}
+                        canRefresh={!credits.loading && !disableControls}
+                        onRefresh={() => void refreshCredits(true)}
+                      />
+                    ),
+                    settled: !credits.loading,
+                  }
+                : {
+                    key: cardKey(entry),
+                    node: renderCard(entry, index),
+                    settled: getQuota(entry)?.status !== 'loading',
+                  }
+            )}
           />
         )}
 
-        {!loading && filteredEntries.length > QUOTA_PAGE_SIZE && (
+        {!loading && sortedEntries.length > QUOTA_PAGE_SIZE && (
           <div className={styles.pagination}>
             <Button
               variant="secondary"
@@ -522,7 +560,7 @@ export function QuotaPage() {
               {t('auth_files.pagination_info', {
                 current: currentPage,
                 total: totalPages,
-                count: filteredEntries.length,
+                count: sortedEntries.length,
               })}
             </div>
             <Button

@@ -27,6 +27,7 @@ import {
   matchCreditEstimate,
 } from '@/features/quota/providerCredits';
 import { ProviderCreditCard } from '@/features/quota/components/ProviderCredits';
+import { QUOTA_CLASS_KEYS, bindQuotaClasses } from '@/features/quota/types';
 import type { ProviderKeyConfig } from '@/types';
 import type { ProviderEntryFormInput } from '@/features/providers/types';
 import { mockConditionalProviderWrites } from './helpers/conditionalProviderWrites';
@@ -314,6 +315,10 @@ test('credit cards render zero, no reset, estimates and unpriced warnings withou
         MemoryRouter,
         null,
         createElement(ProviderCreditCard, {
+          classes: bindQuotaClasses(
+            Object.fromEntries(QUOTA_CLASS_KEYS.map((k) => [k, k])),
+            'test-host'
+          ),
           credit,
           estimate: {
             id: baseline.id,

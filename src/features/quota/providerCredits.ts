@@ -2,7 +2,7 @@ import type { Config } from '@/types';
 import type { ProviderBudgetEstimate } from '@/services/api/providerBudgets';
 import { isRecord } from '@/utils/helpers';
 
-interface CreditTarget {
+export interface CreditTarget {
   name?: string;
   provider: 'claude' | 'codex';
   connection: number;

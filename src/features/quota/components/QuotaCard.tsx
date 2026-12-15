@@ -1,21 +1,16 @@
 import { QuotaErrorMessage } from '@/features/quota/components/QuotaErrorMessage';
-import { ProviderArtwork } from '@/components/common/ProviderArtwork';
+import { QuotaCardFrame } from './QuotaCardFrame';
+import { KeyQuotaCard } from './ProviderCredits';
+import type { KeyRow } from '../unifiedQuota';
 /**
  * Provider quota card: identity, loading/error state, quota body, and actions.
  * Claude observations remain visible while refreshing or after a failed read.
  */
 
-import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconChevronDown, IconRefreshCw } from '@/components/ui/icons';
+import { IconRefreshCw } from '@/components/ui/icons';
 import type { ClaudeQuotaState, CodexQuotaState, ResolvedTheme } from '@/types';
 import { getQuotaDisplayName } from '@/utils/quota/identity';
-import {
-  getAuthFileIcon,
-  getThemeSurfaceIconBackground,
-  getTypeLabel,
-  isThemeSurfaceIconProvider,
-} from '@/features/authFiles/constants';
 import { bindQuotaClasses } from '../types';
 import { QUOTA_ADAPTERS, type QuotaCardState } from '../providers';
 import { isQuotaRefreshDisabled, type QuotaFileEntry } from '../logic';
@@ -52,7 +47,24 @@ export type QuotaCardProps = {
   onReset: () => void;
 };
 
-export function QuotaCard(props: QuotaCardProps) {
+type KeyProps = Omit<
+  QuotaCardProps,
+  'entry' | 'quota' | 'resetting' | 'onReset' | 'creditOverageSharedCount'
+> & {
+  keyRow: KeyRow;
+};
+
+export function QuotaCard(props: QuotaCardProps | KeyProps) {
+  if ('keyRow' in props) {
+    const { keyRow, canRefresh, ...controls } = props;
+    return (
+      <KeyQuotaCard row={keyRow} classes={quotaClasses} refreshing={!canRefresh} {...controls} />
+    );
+  }
+  return <SubscriptionCard {...props} />;
+}
+
+function SubscriptionCard(props: QuotaCardProps) {
   const {
     entry,
     quota,
@@ -73,13 +85,6 @@ export function QuotaCard(props: QuotaCardProps) {
     entry.type === 'claude' && hasClaudeUsageData(quota as ClaudeQuotaState | undefined);
   const displayName = getQuotaDisplayName(file);
 
-  // Capture the entrance delay only at mount, without a render-time ref read.
-  const [mountEntranceDelayMs] = useState<number | null>(entranceDelayMs ?? null);
-  const entranceStyle =
-    mountEntranceDelayMs === null
-      ? undefined
-      : ({ '--card-delay': `${mountEntranceDelayMs}ms` } as CSSProperties);
-
   const status = quota?.status ?? 'idle';
   const loading = status === 'loading';
   const claudeReset = useClaudeResetGrants(
@@ -95,8 +100,6 @@ export function QuotaCard(props: QuotaCardProps) {
           file.quotaProvider ?? file['quota_provider'] ?? file.provider ?? file.type ?? 'plugin'
         )
       : entry.type;
-  const iconSrc = getAuthFileIcon(providerType, resolvedTheme);
-  const typeLabel = getTypeLabel(t, providerType);
   // Claude banked resets join the plan chip row; their expiry list follows it.
   const showClaudeReset = entry.type === 'claude' && status === 'success';
   const claudePlanItems = showClaudeReset ? (
@@ -136,44 +139,14 @@ export function QuotaCard(props: QuotaCardProps) {
     Boolean(adapter.canResetQuota?.(quota));
 
   return (
-    <article
-      className={`${styles.card} ${mountEntranceDelayMs === null ? '' : styles.cardEnter} ${
-        glance ? styles.cardGlance : ''
-      }`}
-      style={entranceStyle}
-      data-quota-glance={glance ? '' : undefined}
+    <QuotaCardFrame
+      providerType={providerType}
+      displayName={displayName}
+      resolvedTheme={resolvedTheme}
+      entranceDelayMs={entranceDelayMs}
+      glance={glance}
+      onToggleGlance={onToggleGlance}
     >
-      <header className={styles.head}>
-        <span
-          className={styles.iconWrap}
-          title={typeLabel}
-          style={
-            isThemeSurfaceIconProvider(providerType)
-              ? { background: getThemeSurfaceIconBackground(resolvedTheme) }
-              : undefined
-          }
-        >
-          <ProviderArtwork provider={providerType} src={iconSrc} className={styles.icon}>
-            <span className={styles.iconFallback}>{typeLabel.slice(0, 1).toUpperCase()}</span>
-          </ProviderArtwork>
-        </span>
-        <span className={styles.fileName} title={displayName}>
-          {displayName}
-        </span>
-        {glance !== undefined && (
-          <button
-            type="button"
-            className={styles.glanceToggle}
-            onClick={onToggleGlance}
-            aria-expanded={!glance}
-            aria-label={`${t(glance ? 'card_layout.show_details' : 'card_layout.hide_details')}: ${displayName}`}
-            title={t(glance ? 'card_layout.show_details' : 'card_layout.hide_details')}
-          >
-            <IconChevronDown size={14} />
-          </button>
-        )}
-      </header>
-
       <div className={styles.body}>
         {status === 'idle' ? (
           <button
@@ -296,6 +269,6 @@ export function QuotaCard(props: QuotaCardProps) {
           onClose={creditOverage.closeDialog}
         />
       )}
-    </article>
+    </QuotaCardFrame>
   );
 }
