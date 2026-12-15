@@ -1,5 +1,8 @@
 {
   "apiCredits": {
+    "share": "Dùng chung với gói đăng ký",
+    "pooled": "Dùng chung",
+    "shareHint": "Yêu cầu thông thường cho mô hình đã đặt giá có thể dùng tín dụng của khóa này. Số dư chỉ là ước tính. Kiểm tra hạn mức chi tiêu tại nhà cung cấp.",
     "title": "Tín dụng API",
     "optionalBudget": "Ngân sách tín dụng (tùy chọn)",
     "track": "Theo dõi tín dụng cho khóa này",

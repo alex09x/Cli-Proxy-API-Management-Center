@@ -96,6 +96,15 @@ export function CreditBudgetEditor({
             <p className={creditStyles.hint}>{draft.resetZone}</p>
           )}
           <p className={creditStyles.hint}>{t('apiCredits.renewalHint')}</p>
+          <label className={creditStyles.toggle}>
+            <input
+              type="checkbox"
+              checked={draft.sharedPool === true}
+              onChange={(e) => patch({ sharedPool: e.target.checked })}
+            />
+            {t('apiCredits.share')}
+          </label>
+          {draft.sharedPool && <p className={creditStyles.hint}>{t('apiCredits.shareHint')}</p>}
           <details>
             <summary>{t('apiCredits.advancedPrices')}</summary>
             <label>

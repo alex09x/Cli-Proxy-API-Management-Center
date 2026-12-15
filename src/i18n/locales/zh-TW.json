@@ -1,5 +1,8 @@
 {
   "apiCredits": {
+    "share": "與訂閱共用",
+    "pooled": "已共用",
+    "shareHint": "已設定價格的模型可透過一般請求使用此金鑰的額度。餘額為本機估算值，實際支出上限請在服務商處設定。",
     "title": "API 點數",
     "optionalBudget": "點數預算（選填）",
     "track": "追蹤此金鑰的點數",

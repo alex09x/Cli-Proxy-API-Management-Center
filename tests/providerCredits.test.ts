@@ -68,6 +68,23 @@ const input = (creditBudget = readCreditBudgetDraft(baseline)): ProviderEntryFor
 });
 
 describe('per-key budget draft', () => {
+  test('sharing a key is explicit and never resets its credit ledger', () => {
+    const draft = readCreditBudgetDraft(baseline);
+    expect(draft.sharedPool).toBe(false);
+    const shared = buildCreditBudget({ ...draft, sharedPool: true }, baseline)!;
+    expect(shared).toEqual({ ...baseline, 'shared-pool': true });
+    const opened = readCreditBudgetDraft(shared);
+    expect(opened.sharedPool).toBe(true);
+    expect(buildCreditBudget({ ...opened, sharedPool: false }, shared)).toEqual(baseline);
+    const data = normalizeConfigResponse({
+      'api-keys': {
+        claude: [
+          { name: 'Anthropic', keys: [{ 'api-key': 'fixture-only', 'credit-budget': shared }] },
+        ],
+      },
+    });
+    expect(configuredCredits(data)[0]).toMatchObject({ name: 'Anthropic', sharedPool: true });
+  });
   test('absent budgets remain absent and zero is a valid baseline without a renewal', () => {
     expect(buildCreditBudget(undefined)).toBeUndefined();
     const draft = { ...readCreditBudgetDraft(), enabled: true, budget: '0', balance: '0' };

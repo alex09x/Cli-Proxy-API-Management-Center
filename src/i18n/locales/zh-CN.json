@@ -1,5 +1,8 @@
 {
   "apiCredits": {
+    "share": "与订阅共用",
+    "pooled": "已共享",
+    "shareHint": "已设置价格的模型可通过普通请求使用此密钥的额度。余额为本地估算值，实际支出上限请在服务商处设置。",
     "title": "API 积分",
     "optionalBudget": "信用预算（可选）",
     "track": "跟踪此密钥的积分",

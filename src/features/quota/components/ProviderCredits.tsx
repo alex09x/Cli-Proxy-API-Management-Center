@@ -80,8 +80,12 @@ export function ProviderCreditCard({
     >
       <div className={styles.body} aria-busy={refreshing}>
         <div className={classes.quotaRowHeader}>
-          <span className={classes.quotaModel} title={t('apiCredits.disclaimer')}>
+          <span
+            className={classes.quotaModel}
+            title={credit.sharedPool ? t('apiCredits.shareHint') : t('apiCredits.disclaimer')}
+          >
             API · {badge}
+            {credit.sharedPool && <span aria-label={t('apiCredits.pooled')}> ⇄</span>}
           </span>
           <Link
             className={`${classes.quotaMeta} ${styles.editReset}`}
@@ -151,6 +155,11 @@ export function ProviderCreditCard({
         </div>
         {!frame.glance && (
           <>
+            {credit.sharedPool && (
+              <div className={classes.quotaMessage}>
+                {badge} · {t('apiCredits.share')}
+              </div>
+            )}
             <div className={classes.quotaMessage}>
               {keyLabel}
               {estimate && (

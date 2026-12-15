@@ -3,6 +3,7 @@ import { isRecord } from '@/utils/helpers';
 export interface CreditBudgetDraft {
   id?: string;
   enabled: boolean;
+  sharedPool?: boolean;
   budget: string;
   balance: string;
   resetDate: string;
@@ -16,6 +17,7 @@ export function readCreditBudgetDraft(raw?: Record<string, unknown>): CreditBudg
   return {
     id: typeof raw?.id === 'string' ? raw.id : undefined,
     enabled: !!raw,
+    sharedPool: raw?.['shared-pool'] === true,
     budget: raw ? String(raw['budget-usd'] ?? '') : '',
     balance: raw ? String(raw['balance-usd'] ?? '') : '',
     resetDate: typeof raw?.['reset-date'] === 'string' ? raw['reset-date'] : '',
@@ -76,6 +78,9 @@ export function buildCreditBudget(
   const next = { ...existing };
   next.id = existing?.id ?? uuid();
   next['budget-usd'] = Number(draft.budget);
+  if (draft.sharedPool) next['shared-pool'] = true;
+  else if (draft.sharedPool === false && existing?.['shared-pool'] === true)
+    delete next['shared-pool'];
   if (!existing || draft.balanceEdited) {
     next['balance-usd'] = Number(draft.balance);
     next['as-of'] = now();

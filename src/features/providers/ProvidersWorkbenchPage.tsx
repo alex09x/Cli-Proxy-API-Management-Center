@@ -114,13 +114,21 @@ export function ProvidersWorkbenchPage({ fixedBrand }: ProvidersWorkbenchPagePro
   const focusReset = searchParams.get('focus-reset') === '1';
   const [dateTarget, setDateTarget] = useState<string | null>(null);
   useEffect(() => {
-    if (!dateTarget || !sheetState.open || !isCurrentLayer) return;
+    if (
+      !dateTarget ||
+      !sheetState.open ||
+      !isCurrentLayer ||
+      pageTransitionLayer?.isAnimating ||
+      disableMutations
+    )
+      return;
     const focusDate = () => {
       const field = document.querySelector<HTMLInputElement>(
         `[data-credit-date="${CSS.escape(dateTarget)}"]`
       );
-      if (!field || field.disabled || field.getClientRects().length === 0) return false;
+      if (!field || field.matches(':disabled') || field.getClientRects().length === 0) return false;
       field.focus({ preventScroll: true });
+      if (document.activeElement !== field) return false;
       field.scrollIntoView({ block: 'center', behavior: 'instant' });
       setDateTarget(null);
       return true;
@@ -131,7 +139,7 @@ export function ProvidersWorkbenchPage({ fixedBrand }: ProvidersWorkbenchPagePro
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['disabled', 'hidden'],
+        attributeFilter: ['disabled', 'hidden', 'inert'],
       });
     });
     const observer = new MutationObserver(() => {
@@ -146,7 +154,13 @@ export function ProvidersWorkbenchPage({ fixedBrand }: ProvidersWorkbenchPagePro
       observer.disconnect();
       window.clearTimeout(timer);
     };
-  }, [dateTarget, sheetState.open, isCurrentLayer]);
+  }, [
+    dateTarget,
+    sheetState.open,
+    isCurrentLayer,
+    pageTransitionLayer?.isAnimating,
+    disableMutations,
+  ]);
   const location = useLocation();
   const openedFromQuota = useRef<string | null>(null);
   useEffect(() => {

@@ -1,5 +1,8 @@
 {
   "apiCredits": {
+    "share": "Aboneliklerle birlikte kullan",
+    "pooled": "Ortak",
+    "shareHint": "Fiyatı belirlenen modellere yapılan normal istekler bu anahtarın kredisini kullanabilir. Bakiye tahminidir. Harcama limitleri için sağlayıcınızı kontrol edin.",
     "title": "API kredileri",
     "optionalBudget": "Kredi bütçesi (isteğe bağlı)",
     "track": "Bu anahtarın kredilerini izle",

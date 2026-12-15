@@ -1,5 +1,8 @@
 {
   "apiCredits": {
+    "share": "Share with subscriptions",
+    "pooled": "Shared",
+    "shareHint": "Ordinary requests for priced models can spend this key’s credits. The remaining balance is a local estimate. Check your billing settings for actual spending limits.",
     "title": "API credits",
     "optionalBudget": "Credit budget (optional)",
     "track": "Track credits for this key",

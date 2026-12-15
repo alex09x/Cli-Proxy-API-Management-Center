@@ -145,6 +145,12 @@ test.skipIf(!origin || !playwright)(
       await date.fill('2027-01-09');
       await clock.fill('16:04');
       expect(await clock.inputValue()).toBe('16:04');
+      const shared = page.getByRole('checkbox', { name: 'Share with subscriptions' });
+      expect(await shared.isChecked()).toBe(false);
+      await shared.check();
+      expect(await shared.isChecked()).toBe(true);
+      await shared.uncheck();
+      expect(await shared.isChecked()).toBe(false);
     } finally {
       await browser.close();
     }

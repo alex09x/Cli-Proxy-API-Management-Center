@@ -11,6 +11,7 @@ export interface CreditTarget {
 
 export interface ConfiguredCredit extends CreditTarget {
   id: string;
+  sharedPool?: boolean;
   budgetUsd: number;
   balanceUsd: number;
   resetDate?: string;
@@ -80,6 +81,7 @@ export function configuredCredits(config: Config | null): ConfiguredCredit[] {
         return [
           {
             id: budget.id,
+            sharedPool: budget['shared-pool'] === true,
             name: connectionName(group),
             provider,
             connection: connection + 1,
